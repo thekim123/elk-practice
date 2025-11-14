@@ -1,0 +1,56 @@
+version: "3.8"
+
+services:
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.15.0
+    container_name: es01
+    environment:
+      - discovery.type=single-node          # 단일 노드 모드
+      - cluster.name=elk-logs
+      - node.name=es01
+      - xpack.security.enabled=false        # PoC 용도로 보안 비활성화
+      - ES_JAVA_OPTS=-Xms2g -Xmx4g          # 메모리 여유 있으면 2g~4g로 조정
+    ulimits:
+      memlock:
+        soft: -1
+        hard: -1
+    volumes:
+      - es-data:/usr/share/elasticsearch/data
+    ports:
+      - "9200:9200"                         # ES API
+    networks:
+      - elk-net
+
+  kibana:
+    image: docker.elastic.co/kibana/kibana:8.15.0
+    container_name: kibana
+    environment:
+      - ELASTICSEARCH_HOSTS=http://elasticsearch:9200
+    depends_on:
+      - elasticsearch
+    ports:
+      - "5601:5601"                         # Kibana 웹 UI
+    networks:
+      - elk-net
+
+  logstash:
+    image: docker.elastic.co/logstash/logstash:8.15.0
+    container_name: logstash
+    environment:
+      - LS_JAVA_OPTS=-Xms1g -Xmx1g
+    volumes:
+      - ./logstash/pipeline:/usr/share/logstash/pipeline
+    depends_on:
+      - elasticsearch
+    ports:
+      - "5044:5044"                         # Filebeat/Fluent Bit → Logstash용 (선택)
+      - "9600:9600"                         # Logstash 모니터링 API
+    networks:
+      - elk-net
+
+volumes:
+  es-data:
+
+networks:
+  elk-net:
+    driver: bridge
